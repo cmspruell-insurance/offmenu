@@ -289,6 +289,8 @@ table.cmp .cmp-col{scroll-snap-align:start}
 <section class="hero" id="top">
   <div class="wrap">
     <h1>The best tables in town <span class="hl">aren't on the list.</span></h1>
+    <p class="ap-oneline">Find a hidden-gem place to eat near you tonight &mdash; highly rated, barely known, never a chain.</p>
+    <p><button type="button" class="ap-replay" id="apReplay">Replay the quick start</button></p>
     <p class="lede">OffMenu finds the secret places to eat near you — the family kitchen behind the strip mall, the food truck worth chasing, the jazz room nobody posts about. Highly rated, barely known, always independent.</p>
     <div><span class="promise">You'll always find something new.</span></div>
     <div class="cta-row">
@@ -1820,10 +1822,35 @@ compareSet=getCompare();
 syncCompareUI();
 /* Family-art files are uploaded as a separate binary batch; until they land,
    a missing one hides cleanly instead of showing a broken-image icon. */
+/* Apps pass: a missing food photo becomes an attractive fallback tile with the
+   cuisine's emoji + name \u2014 no broken-image glyph, no layout collapse (the tile
+   keeps the img's own classes, so .gem-photo/.cmp-photo heights are preserved). */
+var FOOD_EMOJI={italian:"\uD83C\uDF5D",japanese:"\uD83C\uDF63",mexican:"\uD83C\uDF2E",thai:"\uD83C\uDF5C",french:"\uD83E\uDD50",american:"\uD83C\uDF54",mediterranean:"\uD83E\uDED2",persian:"\uD83C\uDF62",vietnamese:"\uD83C\uDF72",dessert:"\uD83C\uDF70",cocktail:"\uD83C\uDF78",tiki:"\uD83C\uDF79"};
+function foodFallback(img){
+  if(img.dataset.apFallback) return; img.dataset.apFallback="1";
+  var src=img.getAttribute("src")||"";
+  var fam=(src.match(/food-([a-z]+)\.jpg/)||[])[1]||"";
+  var tile=document.createElement("div");
+  tile.className="ap-food-fallback "+(img.className||"");
+  tile.setAttribute("role","img");
+  tile.setAttribute("aria-label",img.getAttribute("alt")||"OffMenu gem");
+  var em=document.createElement("span"); em.className="ap-food-emoji"; em.textContent=FOOD_EMOJI[fam]||"\uD83C\uDF7D\uFE0F";
+  var lb=document.createElement("span"); lb.className="ap-food-label";
+  lb.textContent=fam?(fam.charAt(0).toUpperCase()+fam.slice(1)+" \u00B7 OffMenu gem"):"OffMenu gem";
+  tile.appendChild(em); tile.appendChild(lb);
+  if(img.parentNode) img.parentNode.replaceChild(tile,img);
+}
+function foodSweep(root){
+  (root||document).querySelectorAll('img[src^="img/food-"]').forEach(function(img){
+    if(img.complete&&img.naturalWidth===0) foodFallback(img);
+  });
+}
 document.addEventListener("error",function(e){
   var t=e.target;
-  if(t&&t.tagName==="IMG"&&(t.getAttribute("src")||"").indexOf("img/food-")===0){t.style.display="none";}
+  if(t&&t.tagName==="IMG"&&(t.getAttribute("src")||"").indexOf("img/food-")===0){foodFallback(t);}
 },true);
+window.addEventListener("load",function(){foodSweep(document);});
+new MutationObserver(function(){foodSweep(document);}).observe(document.documentElement,{childList:true,subtree:true});
 </script>
 <!-- BUILD-ALL 2026-12-01 apps-c: OffMenu #16 Tonight's Pick perforated ticket + I4 frosted sticky bars. Additive only, ba- namespaced. -->
 <style>
@@ -2387,6 +2414,105 @@ footer{padding-bottom:88px}
 /* Mood chips are one cluster: group them (and their shortlist) behind one disclosure.
    DOM/in-memory only — no storage keys, no behaviour change. */
 (function(){var card=document.querySelector(".wb-om-card");if(!card)return;var chips=card.querySelector(".wb-om-chips");var list=document.getElementById("wb-om-list");if(!chips||!list)return;var d=document.createElement("details");d.className="wb-om-disc";var s=document.createElement("summary");s.textContent="Pick by mood \u2014 Cozy, Lively, Quiet or Quick";d.appendChild(s);chips.parentNode.insertBefore(d,chips);d.appendChild(chips);d.appendChild(list);})();
+</script>
+
+<style id="ap-style">
+:root{--ap-4:4px;--ap-8:8px;--ap-12:12px;--ap-16:16px;--ap-24:24px;--ap-32:32px}
+.ap-oneline{font-size:1.08rem;font-weight:700;line-height:1.45;margin:var(--ap-12) auto var(--ap-8);max-width:620px}
+.ap-replay{display:inline-block;margin-top:var(--ap-8);font:inherit;font-size:.9rem;font-weight:700;background:transparent;border:1.5px solid rgba(127,127,127,.45);color:inherit;border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.ap-hl{outline:3px solid #F2A93B!important;outline-offset:4px;border-radius:12px}
+.ap-guide{position:fixed;left:0;right:0;bottom:0;z-index:9990;padding:var(--ap-12);background:transparent}
+.ap-guide-card{max-width:560px;margin:0 auto;background:#FFFDF8;color:#263238;border:2px solid rgba(38,50,56,.25);border-radius:20px;box-shadow:0 18px 44px rgba(20,30,40,.28);padding:var(--ap-16) var(--ap-16) var(--ap-12)}
+.ap-guide-kicker{font-size:.72rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+.ap-guide-title{font-weight:900;font-size:1.12rem;margin-top:var(--ap-4)}
+.ap-guide-text{margin:var(--ap-8) 0 var(--ap-12);line-height:1.5}
+.ap-guide-row{display:flex;gap:var(--ap-8);justify-content:flex-end;flex-wrap:wrap}
+.ap-btn{font:inherit;font-weight:800;border:none;border-radius:999px;padding:10px 20px;min-height:44px;cursor:pointer;background:#263238;color:#FFFDF8;text-decoration:none;display:inline-flex;align-items:center}
+.ap-btn-ghost{background:transparent;color:#263238;border:1.5px solid rgba(38,50,56,.4)}
+.ap-unlock{position:fixed;left:var(--ap-12);right:var(--ap-12);bottom:var(--ap-12);z-index:9991;max-width:560px;margin:0 auto;background:#FFFDF8;color:#263238;border:2px solid rgba(38,50,56,.25);border-radius:20px;box-shadow:0 18px 44px rgba(20,30,40,.28);padding:var(--ap-16)}
+.ap-unlock-title{font-weight:900;font-size:1.08rem;margin-bottom:var(--ap-8);padding-right:var(--ap-24)}
+.ap-unlock p{margin:0 0 var(--ap-12);line-height:1.5}
+.ap-unlock-x{position:absolute;top:var(--ap-8);right:var(--ap-8);width:44px;height:44px;border:none;background:transparent;font-size:1.05rem;cursor:pointer;color:inherit}
+.ap-footer{text-align:center;padding:var(--ap-24) var(--ap-16) var(--ap-32);font-size:.88rem;opacity:.75}
+.ap-footer a{color:inherit;font-weight:700}
+.ap-food-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ap-8);text-align:center;background:linear-gradient(135deg,#F6C453,#E4572E);color:#FFF9EF;border-radius:14px;min-height:180px;padding:var(--ap-16);box-sizing:border-box}
+.ap-food-fallback .ap-food-emoji{font-size:3rem;line-height:1}
+.ap-food-fallback .ap-food-label{font-weight:900;font-size:.95rem;letter-spacing:.02em}
+.ap-food-fallback.gem-photo{height:210px;width:100%;margin-bottom:12px}
+.ap-food-fallback.cmp-photo{height:138px;width:100%}
+</style>
+
+<div class="ap-guide" id="apGuide" hidden role="dialog" aria-label="Quick start guide">
+  <div class="ap-guide-card">
+    <div class="ap-guide-kicker">Quick start &middot; <span id="apGuideStep">Step 1 of 3</span></div>
+    <div class="ap-guide-title" id="apGuideTitle"></div>
+    <p class="ap-guide-text" id="apGuideText"></p>
+    <div class="ap-guide-row">
+      <button type="button" class="ap-btn ap-btn-ghost" id="apGuideSkip">Skip guide</button>
+      <button type="button" class="ap-btn" id="apGuideNext">Next</button>
+    </div>
+  </div>
+</div>
+<div class="ap-unlock" id="apUnlock" hidden role="dialog" aria-label="About the paid plan">
+  <button type="button" class="ap-unlock-x" id="apUnlockX" aria-label="Dismiss">&#10005;</button>
+  <div class="ap-unlock-title" id="apUnlockTitle"></div>
+  <p id="apUnlockText"></p>
+  <a class="ap-btn" id="apUnlockLink" href="#ux-price">See pricing</a>
+</div>
+<footer class="ap-footer">More from GoldTouch Studio &middot; <a href="https://apps.goldtouchstudio.com">See all apps</a></footer>
+
+<script id="ap-guide-script">
+(function(){
+"use strict";
+var GKEY="offmenu.guide.v1", UKEY="offmenu.unlock.v1";
+var STEPS=[
+  {sel:".hero a[href=\"#finder\"]",title:"1. Find tonight\u2019s gem",text:"Tap \u201cFind tonight\u2019s gem\u201d to jump to the finder and browse the starter collection \u2014 free, no signup."},
+  {sel:"[data-stamp]",title:"2. Stamp your first gem",text:"Found somewhere you\u2019ve been (or just visited)? Tap \u201cStamp my passport\u201d on its card \u2014 that stamp is your first real passport entry."},
+  {sel:"#passport",title:"3. Your Gem Passport",text:"Your stamps live here, on this device only, and they shape your Friday Fresh Three so it never repeats a place you\u2019ve stamped."}
+ ];
+var guide=document.getElementById("apGuide"), idx=0, done=false;
+function flag(){try{return localStorage.getItem(GKEY)==="1";}catch(e){return true;}}
+function setFlag(){try{localStorage.setItem(GKEY,"1");}catch(e){}}
+function clearHl(){document.querySelectorAll(".ap-hl").forEach(function(el){el.classList.remove("ap-hl");});}
+function show(i){ if(done)return;
+  idx=i; clearHl();
+  var s=STEPS[i]; if(!s){finish();return;}
+  document.getElementById("apGuideStep").textContent="Step "+(i+1)+" of "+STEPS.length;
+  document.getElementById("apGuideTitle").textContent=s.title;
+  document.getElementById("apGuideText").textContent=s.text;
+  document.getElementById("apGuideNext").textContent=(i===STEPS.length-1)?"Done":"Next";
+  guide.hidden=false;
+  var t=document.querySelector(s.sel);
+  if(t){t.classList.add("ap-hl"); try{t.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}}
+}
+function finish(){ if(done)return; done=true; setFlag(); clearHl(); guide.hidden=true; }
+function start(){ done=false; show(0); }
+document.getElementById("apGuideSkip").addEventListener("click",finish);
+document.getElementById("apGuideNext").addEventListener("click",function(){ if(idx>=STEPS.length-1) finish(); else show(idx+1); });
+var replay=document.getElementById("apReplay");
+if(replay) replay.addEventListener("click",function(){ try{localStorage.removeItem(GKEY);}catch(e){} start(); });
+document.addEventListener("click",function(e){ if(e.target.closest&&e.target.closest("[data-stamp]")&&!guide.hidden){ setTimeout(finish,400); } });
+if(!flag()) setTimeout(start,700);
+/* unlock card helpers (used by the per-app trigger below) */
+window.__apUnlock=function(title,text,linkText){
+  try{ if(sessionStorage.getItem(UKEY)==="1") return; sessionStorage.setItem(UKEY,"1"); }catch(e){}
+  var u=document.getElementById("apUnlock"); if(!u) return;
+  document.getElementById("apUnlockTitle").textContent=title;
+  document.getElementById("apUnlockText").textContent=text;
+  if(linkText) document.getElementById("apUnlockLink").textContent=linkText;
+  u.hidden=false;
+};
+var ux=document.getElementById("apUnlockX");
+if(ux) ux.addEventListener("click",function(){ document.getElementById("apUnlock").hidden=true; });
+
+ /* Member edge: the Friday Fresh Three is the members' weekly drop. Engaging it
+    is the moment to state the fact, once per session. */
+ var drop=document.getElementById("drop-rail");
+ if(drop) drop.addEventListener("click",function(){
+   window.__apUnlock("The Friday Fresh Three is a member drop","Members get three fresh gems every Friday for $7.99/month. Everything in the starter collection on this page stays free to browse.","See Membership \u2014 $7.99/month");
+ });
+ 
+})();
 </script>
 </body>
 </html>
