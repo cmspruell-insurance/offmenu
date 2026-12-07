@@ -1881,6 +1881,11 @@ new MutationObserver(function(){foodSweep(document);}).observe(document.document
 .ba-mp-chip[aria-pressed="true"]{background:var(--pine,#1C2420);color:#FFE9BD;border-color:var(--pine,#1C2420)}
 .ba-mp-note{font-size:.9rem;color:var(--muted,#6B6250);margin:6px 0 0}
 .ba-mp-fit{font-weight:900;color:var(--ember,#E4572E);margin:2px 0 8px}
+/* I3 "Is This Seat Taken?": honoured-preference icons on Tonight's Pick — icon + tiny label, max 4 */
+.i3-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.i3-lab{font-size:.78rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6B6250)}
+.i3-chip{display:inline-flex;align-items:center;gap:6px;background:var(--sage-soft,#E2F2E9);color:#234434;border:1px solid var(--sage,#2E7D5B);border-radius:999px;padding:4px 12px 4px 8px;font-size:.8rem;font-weight:800;line-height:1.3}
+.i3-chip svg{width:16px;height:16px;flex:none}
 </style>
 <script>
 /* OffMenu #16: Tonight's Pick — dinner + show + drinks from the What's On plan above,
@@ -1908,6 +1913,47 @@ new MutationObserver(function(){foodSweep(document);}).observe(document.document
   wo.parentNode.insertBefore(sec, wo.nextSibling);
   var slot=document.getElementById('ba-ticket-slot');
   function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  /* I3: preference icons for the ticket. Honest only — an icon appears when a
+     stored preference (mood/pace taps above, kept in offmenu.mp.v1; or the
+     finder's price filter) is actually carried by the dinner/drinks pick in
+     the data, or when the trait is a real attribute of the pick itself
+     (its price tier, pace tag, live music, or a patio named in its listing). */
+  var I3_SVG={
+    cosy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5c0 1-1 1.2-1 2.2M12 3.5c0 1-1 1.2-1 2.2"/></svg>',
+    bright:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>',
+    adventurous:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor" stroke="none"/></svg>',
+    quick:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.8 22l8.7-11.5H12z"/></svg>',
+    long:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 13.6A8.5 8.5 0 1 1 10.4 4 6.8 6.8 0 0 0 20 13.6z"/></svg>',
+    budget:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.6V4.9c0-.8.6-1.4 1.4-1.4h7.7c.4 0 .8.2 1.1.4l8.4 8.4c.6.6.6 1.5 0 2.1l-6.6 6.6c-.6.6-1.5.6-2.1 0L3.9 13.7c-.3-.3-.4-.7-.4-1.1z"/><circle cx="8.4" cy="8.4" r="1.7" fill="currentColor" stroke="none"/></svg>',
+    music:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18.5V6l10-2v12"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
+    outdoors:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 6 12h3.5L5 18h14l-4.5-6H18z"/><path d="M12 18v3"/></svg>'
+  };
+  function i3FindByName(n){
+    if(!n) return null;
+    var all=[];
+    if(typeof GEMS!=='undefined') all=all.concat(GEMS);
+    if(typeof BARS!=='undefined') all=all.concat(BARS);
+    for(var i=0;i<all.length;i++){ if(all[i].name===n) return all[i]; }
+    return null;
+  }
+  function i3Row(items){
+    items=(items||[]).filter(Boolean);
+    if(!items.length) return '';
+    var out=[],used={},honoured=false;
+    function add(icon,label,isPref){ if(!used[label]&&out.length<4){ used[label]=1; out.push({icon:icon,label:label}); if(isPref) honoured=true; } }
+    function has(dim,val){ return items.some(function(x){ return x[dim]&&x[dim].indexOf(val)>-1; }); }
+    if(mp.mood&&has('mood',mp.mood)) add(mp.mood,MP_MOODS[mp.mood],true);
+    if(mp.pace&&has('pace',mp.pace)) add(mp.pace,MP_PACES[mp.pace],true);
+    try{ var st=window.state; if(st&&st.price&&st.price!=='any'&&items[0]&&items[0].price===+st.price) add('budget','On budget',true); }catch(e){}
+    if(items[0]&&items[0].price===1) add('budget','Budget-friendly',false);
+    if(has('pace','quick')) add('quick','Quick',false);
+    if(items.some(function(x){ return !!x.music||(x.kinds&&x.kinds.indexOf('music')>-1); })) add('music','Live music',false);
+    if(items.some(function(x){ return /patio/i.test([x.blurb||'',x.why||'',(x.knowBefore||[]).join(' ')].join(' ')); })) add('outdoors','Outdoors',false);
+    if(has('mood','cosy')) add('cosy','Cosy',false);
+    if(!out.length) return '';
+    return '<div class="i3-row" role="list" aria-label="What this pick matches"><span class="i3-lab">'+(honoured?'Matches your picks':'In this pick')+'</span>'
+      +out.map(function(c){ return '<span class="i3-chip" role="listitem">'+I3_SVG[c.icon]+esc(c.label)+'</span>'; }).join('')+'</div>';
+  }
   function fmt(mins){ var h=Math.floor(mins/60), m=mins%60; var ap=h>=12?'PM':'AM'; h=h%12; if(h===0)h=12; return h+':'+(m<10?'0':'')+m+' '+ap; }
   function firstRowName(step){ if(!step) return ''; var r=step.querySelector('.plan-row b'); return r?r.textContent.trim():''; }
   function firstRowTag(step){ if(!step) return ''; var r=step.querySelector('.plan-row span span'); return ''; }
@@ -1936,7 +1982,7 @@ new MutationObserver(function(){foodSweep(document);}).observe(document.document
     if(title) rows+='<div class="ba-ticket-step"><span><b>\uD83C\uDFAD The show</b><br>'+esc(title)+(meta?'<br><span style="color:var(--muted)">'+esc(meta)+'</span>':'')+'</span><span class="ba-t-when">'+showWhen+'<small>doors before — listing has the final word</small></span></div>';
     else rows+='<div class="ba-ticket-step"><span><b>\uD83C\uDFAD The show</b><br>No headliner on the lists this day — tonight, the gems are the show.</span><span class="ba-t-when">All evening</span></div>';
     if(drinks) rows+='<div class="ba-ticket-step"><span><b>\uD83C\uDF78 Drinks</b><br>'+esc(drinks)+'</span><span class="ba-t-when">'+drinksWhen+(drinksSub?'<small>'+drinksSub+'</small>':'')+'</span></div>';
-    slot.innerHTML='<div class="ba-ticket"><div class="ba-ticket-main"><div class="ba-ticket-kicker">OffMenu \u00B7 Tonight\u2019s Pick</div><h3>One night out — admit two</h3>'+rows+'</div>'
+    slot.innerHTML='<div class="ba-ticket"><div class="ba-ticket-main"><div class="ba-ticket-kicker">OffMenu \u00B7 Tonight\u2019s Pick</div><h3>One night out — admit two</h3>'+rows+i3Row([i3FindByName(dinner),i3FindByName(drinks)])+'</div>'
       +'<div class="ba-ticket-stub"><span class="ba-stub-big">'+esc(dateTxt)+'</span><span class="ba-stub-small">Tear here \u00B7 keep this stub \u00B7 have a great night</span></div></div>';
   }
   /* OffMenu #10: mood + pace matching. Every GEMS / BARS / SHOWS / GAMES entry now
@@ -2000,7 +2046,7 @@ new MutationObserver(function(){foodSweep(document);}).observe(document.document
     if(ev) rows+='<div class="ba-ticket-step"><span><b>\uD83C\uDFAD The show</b><br>'+esc(ev.title)+'<br><span style="color:var(--muted)">'+esc(ev.venue)+' \u00B7 '+esc(ev.timeText)+'</span></span><span class="ba-t-when">'+showWhen+'<small>doors before — listing has the final word</small></span></div>';
     else rows+='<div class="ba-ticket-step"><span><b>\uD83C\uDFAD The show</b><br>No headliner on the lists this day — tonight, the gems are the show.</span><span class="ba-t-when">All evening</span></div>';
     if(drinks) rows+='<div class="ba-ticket-step"><span><b>\uD83C\uDF78 Drinks</b><br>'+esc(drinks.name)+'</span><span class="ba-t-when">'+drinksWhen+(drinksSub?'<small>'+drinksSub+'</small>':'')+'</span></div>';
-    slot.innerHTML='<div class="ba-ticket"><div class="ba-ticket-main"><div class="ba-ticket-kicker">OffMenu \u00B7 Tonight\u2019s Pick</div><h3>One night out — admit two</h3>'+fit+rows+'</div>'
+    slot.innerHTML='<div class="ba-ticket"><div class="ba-ticket-main"><div class="ba-ticket-kicker">OffMenu \u00B7 Tonight\u2019s Pick</div><h3>One night out — admit two</h3>'+fit+rows+i3Row([dinner,drinks])+'</div>'
       +'<div class="ba-ticket-stub"><span class="ba-stub-big">'+esc(dateTxt)+'</span><span class="ba-stub-small">Tear here \u00B7 keep this stub \u00B7 have a great night</span></div></div>';
   }
   sec.addEventListener('click',function(e){
