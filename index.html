@@ -2787,5 +2787,142 @@ window.__dec10offmenu={key:KEY,render:render,pick:function(){return current?curr
 </script>
 <!-- /DEC10 offmenu -->
 
+<!-- DEC12 offmenu: View-From-Above Tonight (additive only). Idea #14.
+     A toggle on the Tonight's Pick panel (the perforated ticket in
+     #ba-ticket-sec, built by the BA module from the What's On plan)
+     flips the pick between the normal ticket (street view) and a
+     top-down schematic: the pick's REAL selected entries — dinner,
+     the show, drinks, exactly as rendered on the current ticket, in
+     running order — laid out as labelled markers on a simple
+     from-above grid with a connecting route path. If a night has
+     fewer components, only those present are drawn. Data is read
+     read-only from the rendered ticket (.ba-ticket-step rows), the
+     same source the ticket itself displays; Finder filters, the
+     What's On plan and all pick logic are untouched. View state is
+     session-only (a page variable) — NO storage key is written. -->
+<style id="dec12-style-offmenu">
+#omAboveBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+#omAboveToggle{min-height:48px;padding:11px 22px;border-radius:999px;border:2px solid var(--pine,#1C2420);background:var(--paper,#FFF9EF);color:var(--pine,#1C2420);font:inherit;font-weight:900;cursor:pointer}
+#omAboveToggle[aria-pressed="true"]{background:var(--pine,#1C2420);color:#FFE9BD}
+#omAbove{margin-top:14px;background:var(--paper,#FFF9EF);border:2px solid var(--pine,#1C2420);border-radius:18px;padding:18px 20px;box-shadow:0 14px 34px rgba(28,36,32,.14);box-sizing:border-box}
+#omAbove .om-above-kicker{font-size:.78rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--ember,#E4572E);margin:0 0 4px}
+#omAbove h3{margin:0 0 8px;font-size:1.25rem}
+#omAbove .om-above-svg{width:100%;height:auto;display:block}
+#omAbove .om-above-legend{list-style:none;margin:12px 0 0;padding:0}
+#omAbove .om-above-legend li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px dashed var(--line,#D8CFBC)}
+#omAbove .om-above-legend li:first-child{border-top:none}
+#omAbove .om-above-num{flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:var(--pine,#1C2420);color:#FFE9BD;font-weight:900;display:inline-flex;align-items:center;justify-content:center;align-self:center}
+#omAbove .om-above-when{margin-left:auto;white-space:nowrap;font-weight:900;color:var(--pine,#1C2420);text-align:right}
+#omAbove .om-above-note{font-size:.88rem;color:var(--muted,#6B6250);margin:10px 0 0}
+</style>
+<script id="dec12-script-offmenu">
+(function(){
+"use strict";
+if(window.__dec12offmenu) return;
+var above=false; /* session-only view state — never written to storage */
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function $(id){ return document.getElementById(id); }
+/* Read the pick's real entries from the CURRENT rendered ticket —
+   the same dinner / show / drinks the ticket itself shows, in
+   running order. Nothing is invented: a component the ticket does
+   not carry is simply not drawn. */
+function extractPick(){
+  var slot=$("ba-ticket-slot"); if(!slot) return [];
+  var steps=slot.querySelectorAll(".ba-ticket-step");
+  var out=[];
+  steps.forEach(function(step){
+    var first=step.querySelector("span"); if(!first) return;
+    var roleEl=first.querySelector("b");
+    var role=roleEl?roleEl.textContent.trim():"";
+    var raw=(first.innerText||first.textContent||"").split("\n").map(function(s){ return s.trim(); }).filter(Boolean);
+    if(role&&raw.length&&raw[0]===role) raw.shift();
+    var name=raw.length?raw[0]:"";
+    if(!name) return;
+    var sub=raw.length>1?raw.slice(1).join(" \u00B7 "):"";
+    var whenEl=step.querySelector(".ba-t-when");
+    var when=whenEl?(whenEl.textContent||"").replace(/\s+/g," ").trim():"";
+    var kind="stop", icon="\uD83D\uDCCD";
+    if(/dinner/i.test(role)){ kind="dinner"; icon="\uD83C\uDF7D"; }
+    else if(/show/i.test(role)){ kind="show"; icon="\uD83C\uDFAD"; }
+    else if(/drink/i.test(role)){ kind="drinks"; icon="\uD83C\uDF78"; }
+    out.push({role:role,kind:kind,icon:icon,name:name,sub:sub,when:when});
+  });
+  return out;
+}
+function positions(n){
+  if(n<=1) return [{x:360,y:170}];
+  if(n===2) return [{x:190,y:170},{x:530,y:170}];
+  if(n===3) return [{x:175,y:105},{x:545,y:105},{x:360,y:262}];
+  var pts=[], i;
+  for(i=0;i<n;i++) pts.push({x:110+i*(500/Math.max(1,n-1)), y:(i%2===0)?105:245});
+  return pts;
+}
+var panel=null, btn=null, slotEl=null;
+function renderAbove(){
+  if(!panel) return;
+  var pick=extractPick();
+  if(!pick.length){
+    panel.innerHTML='<p class="om-above-kicker">OffMenu \u00B7 Tonight\u2019s Pick \u2014 from above</p><h3>The view from above</h3><p>No ticket has been issued for this day yet \u2014 pick a day in What\u2019s On above and tonight\u2019s route will draw itself here.</p>';
+    return;
+  }
+  var pos=positions(pick.length);
+  var path=pos.map(function(p,i){ return (i===0?"M":"L")+p.x+" "+p.y; }).join(" ");
+  var grid="";
+  var gx, gy;
+  for(gx=60;gx<720;gx+=60) grid+='<line x1="'+gx+'" y1="20" x2="'+gx+'" y2="320" stroke="#EAE0CC" stroke-width="1"/>';
+  for(gy=20;gy<340;gy+=60) grid+='<line x1="20" y1="'+gy+'" x2="700" y2="'+gy+'" stroke="#EAE0CC" stroke-width="1"/>';
+  var marks=pick.map(function(it,i){
+    var label=it.name.length>20?it.name.slice(0,19)+"\u2026":it.name;
+    return '<g><circle cx="'+pos[i].x+'" cy="'+pos[i].y+'" r="24" fill="#1C2420" stroke="#E9A13B" stroke-width="3"/>'
+      +'<text x="'+pos[i].x+'" y="'+(pos[i].y+6)+'" text-anchor="middle" font-size="17" fill="#FFE9BD" font-weight="900">'+(i+1)+'</text>'
+      +'<text x="'+pos[i].x+'" y="'+(pos[i].y-36)+'" text-anchor="middle" font-size="19">'+it.icon+'</text>'
+      +'<text x="'+pos[i].x+'" y="'+(pos[i].y+46)+'" text-anchor="middle" font-size="13.5" font-weight="800" fill="#26302A">'+esc(label)+'</text></g>';
+  }).join("");
+  var svg='<svg class="om-above-svg" viewBox="0 0 720 340" role="img" aria-label="Tonight\u2019s route from above, in running order">'
+    +'<rect x="8" y="8" width="704" height="324" rx="14" fill="#FAF5EC" stroke="#EAE0CC"/>'
+    +grid
+    +(pick.length>1?'<path d="'+path+'" fill="none" stroke="#E4572E" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>':"")
+    +marks+'</svg>';
+  var legend=pick.map(function(it,i){
+    return '<li><span class="om-above-num">'+(i+1)+'</span><span>'+it.icon+' <b>'+esc(it.role.replace(/^[^\w]+/,"").trim()||it.kind)+'</b> \u2014 '+esc(it.name)+(it.sub?'<br><span style="color:var(--muted)">'+esc(it.sub)+'</span>':"")+'</span>'+(it.when?'<span class="om-above-when">'+esc(it.when)+'</span>':"")+'</li>';
+  }).join("");
+  panel.innerHTML='<p class="om-above-kicker">OffMenu \u00B7 Tonight\u2019s Pick \u2014 from above</p><h3>Tonight\u2019s route, from above</h3>'
+    +svg+'<ol class="om-above-legend">'+legend+'</ol>'
+    +'<p class="om-above-note">A schematic, not a map: the stops are tonight\u2019s real pick in running order \u2014 follow the dashed route 1 \u2192 '+(pick.length)+'. Distances and directions live on the ticket and the venue listings.</p>';
+  panel.setAttribute("data-dec12-pick",pick.map(function(it){ return it.kind; }).join(","));
+}
+function setAbove(on){
+  above=!!on;
+  if(btn){ btn.setAttribute("aria-pressed",String(above)); btn.textContent=above?"\uD83C\uDF9F Street view \u2014 back to the ticket":"\uD83D\uDDFA View from above tonight"; }
+  if(slotEl) slotEl.style.display=above?"none":"";
+  if(panel){ panel.hidden=!above; if(above) renderAbove(); }
+}
+function init(){
+  var sec=$("ba-ticket-sec"); slotEl=$("ba-ticket-slot");
+  if(!sec||!slotEl) return false;
+  var wrap=slotEl.parentNode; if(!wrap) return false;
+  var bar=document.createElement("div"); bar.id="omAboveBar";
+  btn=document.createElement("button"); btn.type="button"; btn.id="omAboveToggle";
+  btn.setAttribute("aria-pressed","false"); btn.setAttribute("data-dec12-feature","view-from-above");
+  btn.textContent="\uD83D\uDDFA View from above tonight";
+  btn.addEventListener("click",function(){ setAbove(!above); });
+  bar.appendChild(btn);
+  wrap.insertBefore(bar,slotEl);
+  panel=document.createElement("div"); panel.id="omAbove"; panel.hidden=true;
+  panel.setAttribute("data-dec12-feature","view-from-above");
+  wrap.insertBefore(panel,slotEl.nextSibling);
+  if(typeof MutationObserver!=="undefined"){
+    new MutationObserver(function(){ if(above) renderAbove(); }).observe(slotEl,{childList:true,subtree:true});
+  }
+  return true;
+}
+var tries=0;
+var iv=setInterval(function(){ tries++; if(init()||tries>40) clearInterval(iv); },400);
+if(!init()){ /* interval keeps trying until the ticket section exists */ } else { clearInterval(iv); }
+window.__dec12offmenu={marker:"dec12-view-from-above",toggle:function(){ setAbove(!above); return above; },state:function(){ return above; },pick:extractPick,render:renderAbove};
+})();
+</script>
+<!-- /DEC12 offmenu -->
+
 </body>
 </html>
